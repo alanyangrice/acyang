@@ -76,6 +76,7 @@ const TRAIL = {
 
 const Trail = {
   stops: STOPS,
+  quiet: false,                            // true while the low-detail underlay is drawn: no names, which would be seen blown up to several times their size
   grow: null,                              // while the page builds itself: (k) => how far item k has appeared, 0 to 1. Item 0 is the boats, item i + 1 is stop i. null: everything is there
   projects: PROJECTS,
   pick: -1,                                // the project whose card is open, or -1
@@ -202,7 +203,7 @@ const Trail = {
       F.ch[at] = 0; F.tag[at] = TAG.LIFE; F.back(r, c, col, a);                     // (its own layer, so a cloud behind it never softens its edges)
       if (g) F.put(r, c, g, gcol, TAG.LIFE);
     };
-    const write = (text, c, r, col) => [...text].forEach((g, j) => { F.put(r, c + j, g === ' ' ? 0 : g, col, TAG.LIFE); F.back(r, c + j, dark, 0.78); });
+    const write = (text, c, r, col) => { if (!this.quiet) [...text].forEach((g, j) => { F.put(r, c + j, g === ' ' ? 0 : g, col, TAG.LIFE); F.back(r, c + j, dark, 0.78); }); };
     const ground = (c, r) => {                                                       // what the mountain is made of at this spot, and its colour as drawn
       const { L, win } = world, i = r - win.r0 >= 0 && r - win.r0 < L.rows && c - win.c0 >= 0 && c - win.c0 < win.cols ? (r - win.r0) * win.cols + c - win.c0 : -1;
       const snow = i >= 0 && L.kind[i] === K.FAR && L.rel[i] < env.snow, low = (world.H0 - r) / (world.H0 - world.summit.r) < 0.33;

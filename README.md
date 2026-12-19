@@ -18,9 +18,9 @@ The scene is plain JavaScript loaded by the page, so SvelteKit only builds the H
     npm install
     npm run dev
 
-## The debug dial
+## The dial
 
-Add `?debug` to the address to show a panel that sets the time, date, moon phase, weather and wind by hand, switches the climb between glide and step, and replays the opening build.
+The panel at the top right lets a visitor set the time, how fast it runs, the date, the weather and the wind, and reset them to their own clock. Add `?debug` to the address for extra rows used in testing: how the camera keeps up with a fast scroll, its top speed, the glide or step climb, and replaying the opening build.
 
 ## Deploy
 

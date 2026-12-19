@@ -11,6 +11,7 @@
 
 <main id="world">
   <div id="stage">
+    <canvas id="under" aria-hidden="true"></canvas>
     <!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
     <canvas id="scene" role="img" aria-label="Mount Rainier over a lake, drawn in text characters, following the time of day, the weather and the season. A footpath climbs the mountain from a cabin past five camps to a flag on the summit, and boats on the lake open the projects."></canvas>
     <canvas id="ghost" aria-hidden="true"></canvas>
@@ -43,20 +44,20 @@
   </div>
 </main>
 
-<!-- The debug dial sets the time, date, moon, weather and wind by hand. It stays hidden unless the address ends in ?debug -->
-<aside id="dial" class="plate" aria-label="Debug controls" hidden>
-  <header><span>debug dial</span><button class="quiet" id="dial-toggle" type="button" aria-expanded="true">hide</button></header>
+<!-- The dial lets a visitor set the time, date, weather and wind. Its last rows (class dev) are for testing and stay hidden unless the address ends in ?debug -->
+<aside id="dial" class="plate closed" aria-label="Scene controls: time, date, weather and wind">
+  <header><span>dial</span><button class="quiet" id="dial-toggle" type="button" aria-expanded="false">show</button></header>
   <div class="body">
-    <div class="row"><label><input type="checkbox" id="d-live" checked> follow my clock</label></div>
     <label>time <input type="range" id="d-time" min="0" max="24" step="0.05" value="12"><output id="o-time"></output></label>
     <label class="wide">speed <select id="d-speed"><option value="1">real time</option><option value="60">1 min per second</option><option value="600">10 min per second</option><option value="3600">1 hour per second</option></select></label>
     <label>date <input type="range" id="d-day" min="0" max="364" step="1" value="0"><output id="o-day"></output></label>
-    <label>moon <input type="range" id="d-moon" min="0" max="1" step="0.01" value="0.5"><output id="o-moon"></output></label>
-    <div class="row"><label><input type="checkbox" id="d-moonauto" checked> real moon phase for the date</label></div>
-    <label class="wide">weather <select id="d-weather"><option>clear</option><option>cloudy</option><option>rain</option><option>storm</option><option>snow</option><option>fog</option><option>cap cloud</option></select></label>
+    <label class="wide">weather <select id="d-weather"><option>clear</option><option>cloudy</option><option>rain</option><option>storm</option><option>snow</option><option>fog</option></select></label>
     <label>wind <input type="range" id="d-wind" min="0" max="1" step="0.05" value="0.2"><output id="o-wind"></output></label>
-    <label class="wide">climb <select id="d-transition"><option value="glide">glide: zooms as you scroll</option><option value="step">step: jumps, old view dissolves</option></select></label>
-    <div class="row"><button class="quiet" id="d-build-play" type="button">Play the build</button></div>
-    <div class="row"><label><input type="checkbox" id="d-animate" checked> animate</label></div>
+    <div class="row"><button class="quiet" id="d-reset" type="button">Reset</button></div>
+    <label class="wide dev" hidden>fast scroll <select id="d-catchup"><option value="hold">hold back: always sharp, camera trails</option><option value="under">underlay: low-detail picture fills in</option><option value="none">neither (as before)</option></select></label>
+    <label class="wide dev" hidden>top speed <select id="d-cap"><option value="1">1 stop a second</option><option value="1.5">1.5 stops a second</option><option value="2">2 stops a second</option><option value="3">3 stops a second</option><option value="4">4 stops a second</option><option value="0">no cap</option></select></label>
+    <label class="wide dev" hidden>climb <select id="d-transition"><option value="glide">glide: zooms as you scroll</option><option value="step">step: jumps, old view dissolves</option></select></label>
+    <div class="row dev" hidden><button class="quiet" id="d-build-play" type="button">Play the build</button></div>
+    <div class="row dev" hidden><label><input type="checkbox" id="d-animate" checked> animate</label></div>
   </div>
 </aside>
