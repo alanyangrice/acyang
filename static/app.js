@@ -9,7 +9,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const state = { live: true, speed: 1, hour: 12, doy: 0, dayNumber: 0, year: 2026, moonAuto: true, moon: 0.5, weather: 'clear', wind: 0.2, animate: !calm, flash: 0, transition: 'glide', catchup: 'hold', cap: 3 };
 const reveal = new Float32Array(24), revealAt = new Float64Array(24).fill(-1);   // one entry per layer: how far it has appeared, and when it started
 const NEW_MOON = Date.UTC(2000, 0, 6, 18, 14);        // a known new moon, to count phases from
-let F = null, T = 0, lifeT = 0, pointer = null, dirty = true, intro = null, nextBolt = 3, flashAt = -9, lastRipple = 0;
+let F = null, T = 0, WT = 0, lifeT = 0, pointer = null, dirty = true, intro = null, nextBolt = 3, flashAt = -9, lastRipple = 0;
 
 /* ---------- time ---------- */
 
@@ -109,12 +109,12 @@ const STEPS = [                             // one drawing, in pieces small enou
       F = new Grid(j.u - j.t, j.b - j.a); F.r0 = j.t; F.c0 = j.a;
       built = { z: j.z, a: j.a, b: j.b, from: j.from, u: j.u };
     }
-    j.env = environment(state, T); world.env = j.env;
+    j.env = environment(state, T, WT); world.env = j.env;
   },
   (j) => { const S = world.S; S.clear(); tones(j.env); field(S, j.env); stars(S, j.env); moon(S, j.env); sun(S, j.env); },   // the sky and what is in it
-  (j) => { j.bare = !!intro && !j.under && reveal.every((v, i) => i <= TAG.LIGHT || v === 0); if (!j.bare) land(world.S, j.env, false); },   // the far ranges and the peak. (bare: the opening build has only reached the sky, so nothing below it is worked out yet)
-  (j) => { if (j.bare) return; clouds(world.S, j.env); capCloud(world.S, j.env); Trail.path(world.S, j.env); },
-  (j) => { if (!j.bare) land(world.S, j.env, true); },                                                                                 // the nearer hills and the trees
+  (j) => land(world.S, j.env, false),                                                                                // the far ranges and the peak
+  (j) => { clouds(world.S, j.env); capCloud(world.S, j.env); Trail.path(world.S, j.env); },
+  (j) => land(world.S, j.env, true),                                                                                 // the nearer hills and the trees
   (j) => {                                  // sky and land copied onto the screen's rows, then the water under them
     const S = world.S; F.clear();
     for (let r = F.r0; r < Math.min(F.r0 + F.rows, S.r0 + S.rows); r++) {
@@ -122,12 +122,10 @@ const STEPS = [                             // one drawing, in pieces small enou
       F.ch.set(S.ch.subarray(s, s + n), o); F.tag.set(S.tag.subarray(s, s + n), o); F.bga.set(S.bga.subarray(s, s + n), o);
       F.col.set(S.col.subarray(s * 3, (s + n) * 3), o * 3); F.bgc.set(S.bgc.subarray(s * 3, (s + n) * 3), o * 3);
     }
-    if (j.bare) return;
     water(F, j.env, F.r0, F.r0 + F.rows);
     if (world.beach) strand(F, j.env, F.r0, F.r0 + F.rows);
   },
   (j) => {                                  // whatever moves, the weather, and the climb in front of it all
-    if (j.bare) return;
     const dt = j.under ? 0 : Math.min(0.2, T - lifeT); if (!j.under) lifeT = T;
     life(F, j.env, dt, pointer); mist(F, j.env, F.r0, F.r0 + F.rows); weather(F, j.env, F.r0, F.r0 + F.rows);
     const hits = Trail.hits;
@@ -304,7 +302,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - lastNow) / 1000); lastNow = now;
   if (state.live && state.speed === 1) clockNow(); else advance(dt * state.speed / 3600);
-  if (state.animate) T += dt;
+  if (state.animate) { T += dt; WT += dt * state.wind; }   // WT: the wind added up over time (see environment)
   if (WEATHER[state.weather].storm && state.animate && !calm && T > nextBolt) {
     world.bolt = { c: Math.floor((0.1 + 0.8 * Math.random()) * world.cols), id: Math.floor(Math.random() * 999) };
     flashAt = T; nextBolt = T + 4 + Math.random() * 7;
@@ -313,7 +311,7 @@ function frame(now) {
   for (let i = 0; i < reveal.length; i++) if (revealAt[i] >= 0) { reveal[i] = clamp((now - revealAt[i]) / 420); dirty = true; if (reveal[i] >= 1) revealAt[i] = -1; }
   if (intro) intro.step(now);
   follow(now, dt);
-  if (job) work(intro ? 40 : now - lastMove < 160 ? 6 : 9);   // a little of the next drawing: less while the camera is moving, so the scroll stays smooth. The opening build has the page to itself, so there a drawing is finished in the frame it starts in and the layers come in smoothly
+  if (job) work(now - lastMove < 160 ? 6 : 9);       // a little of the next drawing: less while the camera is moving, so the scroll stays smooth
 }
 
 /* ---------- the opening build: the page assembles itself, back to front ---------- */
@@ -323,7 +321,7 @@ function showAll() { reveal.fill(1); revealAt.fill(-1); dirty = true; }
 function playBuild() {                       // one layer at a time: sky, stars, sun and moon, the great peak together with the ranges behind it, clouds, each hill (the nearest with its shore), trees, then the water and its reflections, and last the boats and the stops, one by one up the mountain
   if (intro) return;
   window.scrollTo(0, 0);
-  let t0 = -1; const armed = performance.now(), order = [[0], [TAG.STAR], [TAG.LIGHT]], gap = 220, n = world.shapes.length;   // t0: when the build starts counting. Not before the first, empty drawing is on screen: a page that has just opened is at its slowest, and that would eat the first layers
+  const t0 = performance.now(), order = [[0], [TAG.STAR], [TAG.LIGHT]], gap = 220, n = world.shapes.length;
   const g = world.shapes.findIndex((s) => s.great), back = g > 0 && g < world.far ? world.far : 0;      // the great peak and the distant ranges behind it go up together, so no range is seen to arrive and then be covered over, or to turn up late behind the peak
   if (back) order.push([...Array(back).keys()].map((i) => TAG.TIER + i));
   for (let i = back; i < n; i++) { if (i === world.far) order.push([TAG.CLOUD]); order.push(i === n - 1 ? [TAG.TIER + i, world.tagShore] : [TAG.TIER + i]); }
@@ -339,7 +337,6 @@ function playBuild() {                       // one layer at a time: sky, stars,
   };
   intro = {
     step(now) {
-      if (t0 < 0) { if (lastFull <= armed && now - armed < 600) return; t0 = now; }
       const t = now - t0;
       order.forEach((tags, i) => { if (t >= i * gap) for (const tag of tags) if (reveal[tag] === 0 && revealAt[tag] < 0) revealAt[tag] = now; });
       since = t; if (t >= from) dirty = true;

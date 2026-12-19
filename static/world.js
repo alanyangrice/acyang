@@ -333,7 +333,7 @@ function settle() {                       // things that live in the lower water
 
 /* ---------- the hour, the season and the weather, as numbers the layers can use ---------- */
 
-function environment(st, t) {
+function environment(st, t, wt = t * st.wind) {   // wt: how far the wind has blown so far (the wind setting added up over time), so that changing the wind changes how fast things move from here on and does not shift them
   const { cols: C, H0 } = world, h = st.hour, wx = WEATHER[st.weather] || WEATHER.clear;
   const sf = Math.cos(TAU * (st.doy - 172) / 365);               // +1 at midsummer, -1 at midwinter
   const rise = 6.5 - 1.4 * sf, set = 18.5 + 1.4 * sf, peak = LOOK.arc[0] + LOOK.arc[1] * sf;       // the sun and the moon share one arc
@@ -370,7 +370,7 @@ function environment(st, t) {
   const waterTop = mix3(mix3(mul3(skyHor, 0.55), [0.03, 0.07, 0.14], 0.25), [0.12, 0.32, 0.56], d * 0.45 * (1 - grey));
   const waterBot = dull(mix3([0.008, 0.018, 0.042], [0.03, 0.13, 0.27], d), grey);
   return {
-    t, h, d, tw, sun, moon, m, cover, veil,  flash, wind: st.wind, rain: wx.rain, snowing: wx.snow, fog: wx.fog, storm: wx.storm,
+    t, wt, h, d, tw, sun, moon, m, cover, veil,  flash, wind: st.wind, rain: wx.rain, snowing: wx.snow, fog: wx.fog, storm: wx.storm,
     cap: Math.max(wx.cap || 0, wx.cover < 0.7 ? smooth(0.6, 0.85, st.wind) : 0),                  // the cap cloud: when asked for, or whenever a strong wind blows under a mostly open sky
     mist: smooth(-1.3, -0.3, h - rise) * (1 - smooth(1.2, 2.8, h - rise)) * (0.55 + 0.45 * clamp(spring + autumn + 0.5 * winter)) * (1 - wx.rain) * (1 - wx.snow) * (1 - 0.8 * st.wind),   // morning mist: from before sunrise until it burns off, thickest in the cool seasons, gone in wind or rain
     winter, spring, autumn, summer: clamp(1 - winter - spring - autumn),
@@ -546,7 +546,7 @@ function clouds(S, env) {                 // drifting noise above a threshold; m
   const { cols: C, H0 } = world, overcast = smooth(0.5, 0.9, env.cover), edge = H0 * 0.09;
   if (env.cover < 0.03) return;
   for (const ly of LOOK.clouds) {
-    const thr = 0.74 - env.cover * 0.36 + ly.less * (1 - overcast), drift = env.t * (0.03 + 0.08 * env.wind) * ly.speed;
+    const thr = 0.74 - env.cover * 0.36 + ly.less * (1 - overcast), drift = (0.03 * env.t + 0.08 * env.wt) * ly.speed;
     const bottom = H0 * (1 - mix(ly.from, 0.03, overcast)), top = H0 * (1 - mix(ly.to, 1, overcast));   // under a full overcast every layer fills the sky
     const fx = 0.042 / ly.size, fy = 0.2 * ly.flat / ly.size;
     for (let r = Math.max(1, Math.floor(top), S.r0); r < Math.min(H0 - 2, bottom, S.r0 + S.rows); r++) for (let c = S.c0; c < S.c0 + S.cols; c++) {
@@ -701,7 +701,7 @@ function water(F, env, r0, r1) {          // slow marks that drift, the sky upsi
     const wob = Math.round(1.6 * Z * Math.sin(r * 1.3 / Z + t * 3.1) * (0.25 + dn)), p1 = anchored(0, r, 301) * TAU, p2 = anchored(0, r, 302) * TAU;
     for (let c = F.c0; c < F.c0 + F.cols; c++) {
       const j = sr >= 0 ? S.at(sr, clamp(c + wob, 0, C - 1)) : -1, mirrored = j >= 0 && isLand(S.tag[j]);
-      const v = 0.5 + 0.5 * Math.sin(c / Z * (1.05 - 0.55 * dn) + p1 - t * (2.6 + 3 * env.wind)) * Math.sin(c / Z * (0.31 - 0.12 * dn) + p2 + t * 1.3);
+      const v = 0.5 + 0.5 * Math.sin(c / Z * (1.05 - 0.55 * dn) + p1 - 2.6 * t - 3 * env.wt) * Math.sin(c / Z * (0.31 - 0.12 * dn) + p2 + t * 1.3);
       const thr = 0.69 + 0.07 * dn + (mirrored ? 0.1 : 0);
       let ch = v > thr + 0.1 ? 126 : v > thr ? 45 : v > thr - 0.08 && anchored(c, r, 2) < 0.5 ? 46 : 0;
       let col = mul3(env.mark, (0.4 + 0.75 * v) * (1 - 0.45 * Math.min(1, d / (zone * 2.5))) * (mirrored ? 0.55 : 1));
@@ -796,7 +796,7 @@ function life(F, env, dt, pointer) {      // boats and lanterns, lilies, koi, ri
     }
   }
   for (const q of world.reeds) {          // reeds on the near bank, leaning with the wind
-    const lean = (1.6 * Math.sin(t * (0.7 + env.wind) + q.ph) + 2.5 * env.wind) * q.amp * Z; let prev = q.c;
+    const lean = (1.6 * Math.sin(0.7 * t + env.wt + q.ph) + 2.5 * env.wind) * q.amp * Z; let prev = q.c;
     for (let k = 0; k < q.h; k++) {
       const cc = Math.round(q.c + lean * (k / q.h) ** 2);
       F.put(rows - 1 - k, cc, k === q.h - 1 ? 'i' : cc === prev ? '|' : cc > prev ? '/' : '\\', lit(mix3([0.2, 0.5, 0.3], [0.7, 0.62, 0.36], env.autumn + env.winter)), TAG.LIFE, 0.6 + 0.4 * k / q.h);
@@ -826,7 +826,7 @@ function mist(F, env, r0, r1) {           // morning mist: a low band lying on t
 function weather(F, env, r0, r1) {        // rain, snow, mist and lightning, in front of everything
   const { cols: C, H0 } = world, t = env.t, span = r1 - r0 + 6, slant = env.wind * 1.4;
   if (env.fog > 0.05) for (let r = Math.max(r0, H0 - 9); r < Math.min(r1, H0 + 7); r++) for (let c = F.c0; c < F.c0 + F.cols; c++)
-    if (vnoise(c * 0.045 - t * 0.03 * (1 + env.wind), r * 0.55, 3) > 0.66 - env.fog * 0.22 && h2(c, r, 44) < 0.7)
+    if (vnoise(c * 0.045 - 0.03 * (t + env.wt), r * 0.55, 3) > 0.66 - env.fog * 0.22 && h2(c, r, 44) < 0.7)
       F.put(r, c, pick('-.~:-', h2(c, r, 45)), mul3(env.skyHor, 1.2), TAG.WX);
   for (let i = 0, n = env.rain * C * span * 0.03; i < n; i++) {
     const y = (h2(i, 3) * span + t * (22 + 10 * h2(i, 2))) % span, c = Math.floor(h2(i, 1) * (C + span * slant) - y * slant), r = r0 + Math.floor(y) - 3;
