@@ -318,13 +318,13 @@ function frame(now) {
 
 function showAll() { reveal.fill(1); revealAt.fill(-1); dirty = true; }
 
-function playBuild() {                       // one layer at a time: sky, stars, sun and moon, the great peak and then the ranges behind it, clouds, each hill (the nearest with its shore), trees, then the water and its reflections, and last the boats and the stops, one by one up the mountain
+function playBuild() {                       // one layer at a time: sky, stars, sun and moon, the great peak together with the ranges behind it, clouds, each hill (the nearest with its shore), trees, then the water and its reflections, and last the boats and the stops, one by one up the mountain
   if (intro) return;
   window.scrollTo(0, 0);
   const t0 = performance.now(), order = [[0], [TAG.STAR], [TAG.LIGHT]], gap = 220, n = world.shapes.length;
-  const g = world.shapes.findIndex((s) => s.great), back = g > 0 && g < world.far ? world.far : 0;      // the great peak goes up before the distant ranges behind it, so no range is seen to arrive and then be covered over
-  const turn = [...Array(n).keys()].map((i) => (i < back ? (i < back - g ? i + g : i - (back - g)) : i));
-  for (const i of turn) { if (i === world.far) order.push([TAG.CLOUD]); order.push(i === n - 1 ? [TAG.TIER + i, world.tagShore] : [TAG.TIER + i]); }
+  const g = world.shapes.findIndex((s) => s.great), back = g > 0 && g < world.far ? world.far : 0;      // the great peak and the distant ranges behind it go up together, so no range is seen to arrive and then be covered over, or to turn up late behind the peak
+  if (back) order.push([...Array(back).keys()].map((i) => TAG.TIER + i));
+  for (let i = back; i < n; i++) { if (i === world.far) order.push([TAG.CLOUD]); order.push(i === n - 1 ? [TAG.TIER + i, world.tagShore] : [TAG.TIER + i]); }
   order.push([world.tagTree], [TAG.WATER], [TAG.LIFE, TAG.WX, TAG.LAND]);
   introDone = false; cards();
   underlay = null; lowCv.style.visibility = 'hidden';
