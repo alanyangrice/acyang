@@ -23,7 +23,8 @@ h1,h2,p{margin:0}
 #scene,#ghost,#under{position:absolute;left:0;top:0;display:block;transform-origin:0 0;will-change:transform}
 #under{visibility:hidden;pointer-events:none}   /* the whole scene in low detail, kept under the sharp drawing: it shows wherever that has not caught up with a fast scroll */
 #ghost{pointer-events:none;display:none}
-#now{position:absolute;left:40px;top:28px;font-size:12px;color:var(--dim);text-shadow:0 0 6px var(--night)}
+#now{position:absolute;left:16px;top:16px;margin:0;padding:7px 10px;font-size:12px;line-height:1.5;color:var(--ink);background:var(--plate);border:1px solid var(--line)}   /* on a plate like the dial, so it reads over snow as well as over sky */
+#now:empty{display:none}
 .fades{opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s linear .35s}
 .fades.shown{opacity:1;visibility:visible;transition:opacity .35s ease}
 /* the card: on a wide screen a panel down the left that grows upward with its text; on a narrow one a sheet along the bottom that opens on a tap */

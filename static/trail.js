@@ -217,12 +217,12 @@ const Trail = {
         px(r + 1 + k, c + j, mul3(tone, 1.06 - 0.16 * k), 0.92, pick('._,-.', h2(c + j, r + k, 6)), mul3(tone, 0.78));
       }
     };
-    const fir = (c, r, h, tiers = 7) => {                                            // a small subalpine fir: narrow tiers on a short trunk. The number of tiers is the tree's own, so it keeps its outline as the view moves in
+    const fir = (c, r, h, tiers = 7, a = 1) => {                                            // a small subalpine fir: narrow tiers on a short trunk. The number of tiers is the tree's own, so it keeps its outline as the view moves in
       const trunk = Math.max(1, Math.round(h * 0.12)), green = lit([0.1, 0.24, 0.19]);
-      for (let i = 0; i < trunk; i++) px(r - i, c, lit([0.25, 0.17, 0.12]), 0.97);
+      for (let i = 0; i < trunk; i++) px(r - i, c, lit([0.25, 0.17, 0.12]), 0.97 * a);
       for (let i = 0; i < h - trunk; i++) {
         const tier = 1 - (i * tiers / (h - trunk) % 1) / 1.5, half = Math.max(0, Math.round((i + 1) * 0.42 * tier));
-        for (let j = -half; j <= half; j++) px(r - h + 1 + i, c + j, mul3(green, j < 0 ? 1.2 : 0.85), 0.96, pick('^A/\\*', anchored(c + j, r - i, 9)), mul3(green, 1.7));
+        for (let j = -half; j <= half; j++) px(r - h + 1 + i, c + j, mul3(green, j < 0 ? 1.2 : 0.85), 0.96 * a, a < 1 ? 0 : pick('^A/\\*', anchored(c + j, r - i, 9)), mul3(green, 1.7));
       }
     };
     const tent = (c, r, h, tone, glow) => {                                          // a ridge tent h rows tall, its foot centred on (c, r): a lit face and a shaded one, and a door that glows after dark
@@ -430,7 +430,7 @@ const Trail = {
     const cottage = (c, r, h, seed) => {                                             // a log cabin on the grass: walls, a steep roof with a chimney, a door, two windows that light the ground after dark
       const half = Math.max(2, Math.round(h * 1.5)), wall = Math.max(1, Math.round(h * 0.5)), pitch = Math.max(2, Math.round(h * 0.55)), eave = Math.max(1, Math.round(h * 0.16)), winter = env.snowCover > 0.3;
       const win = Math.round(half * 0.58), warm = (j) => night * clamp(1 - Math.min(Math.abs(j - win), Math.abs(j + win)) / (half * 0.55));   // how much window light reaches a column
-      if (h >= 4) for (const [off, tall] of [[-2.6, 1.9], [-3.5, 1.3], [2.7, 1.5]]) { const fc = c + Math.round(h * off); fir(fc, this.crest(fc), Math.round(h * tall), Math.round(tall * 5.5)); }   // a few firs around the clearing, each standing on the bank
+      if (h >= 3) for (const [off, tall] of [[-2.6, 1.9], [-3.5, 1.3], [2.7, 1.5]]) { const fc = c + Math.round(h * off); fir(fc, this.crest(fc), Math.round(h * tall), Math.round(tall * 5.5), clamp((h - 2) / 3)); }   // a few firs around the clearing, each standing on the bank. From across the lake they are left out; moving in, they come up gradually
       for (let i = 0; i < wall; i++) for (let j = -half; j <= half; j++)
         px(r - i, c + j, mix3(lit(TRAIL.wood, 1 - 0.18 * (i % 2)), [0.8, 0.52, 0.26], 0.4 * warm(j)), 0.97, h >= 6 ? (Math.abs(j) === half ? '#' : '=') : 0, lit(TRAIL.wood, 0.62));
       for (let k = 0; k < pitch; k++) {

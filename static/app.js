@@ -112,9 +112,9 @@ const STEPS = [                             // one drawing, in pieces small enou
     j.env = environment(state, T); world.env = j.env;
   },
   (j) => { const S = world.S; S.clear(); tones(j.env); field(S, j.env); stars(S, j.env); moon(S, j.env); sun(S, j.env); },   // the sky and what is in it
-  (j) => land(world.S, j.env, false),                                                                                // the far ranges and the peak
-  (j) => { clouds(world.S, j.env); capCloud(world.S, j.env); Trail.path(world.S, j.env); },
-  (j) => land(world.S, j.env, true),                                                                                 // the nearer hills and the trees
+  (j) => { j.bare = !!intro && !j.under && reveal.every((v, i) => i <= TAG.LIGHT || v === 0); if (!j.bare) land(world.S, j.env, false); },   // the far ranges and the peak. (bare: the opening build has only reached the sky, so nothing below it is worked out yet)
+  (j) => { if (j.bare) return; clouds(world.S, j.env); capCloud(world.S, j.env); Trail.path(world.S, j.env); },
+  (j) => { if (!j.bare) land(world.S, j.env, true); },                                                                                 // the nearer hills and the trees
   (j) => {                                  // sky and land copied onto the screen's rows, then the water under them
     const S = world.S; F.clear();
     for (let r = F.r0; r < Math.min(F.r0 + F.rows, S.r0 + S.rows); r++) {
@@ -122,10 +122,12 @@ const STEPS = [                             // one drawing, in pieces small enou
       F.ch.set(S.ch.subarray(s, s + n), o); F.tag.set(S.tag.subarray(s, s + n), o); F.bga.set(S.bga.subarray(s, s + n), o);
       F.col.set(S.col.subarray(s * 3, (s + n) * 3), o * 3); F.bgc.set(S.bgc.subarray(s * 3, (s + n) * 3), o * 3);
     }
+    if (j.bare) return;
     water(F, j.env, F.r0, F.r0 + F.rows);
     if (world.beach) strand(F, j.env, F.r0, F.r0 + F.rows);
   },
   (j) => {                                  // whatever moves, the weather, and the climb in front of it all
+    if (j.bare) return;
     const dt = j.under ? 0 : Math.min(0.2, T - lifeT); if (!j.under) lifeT = T;
     life(F, j.env, dt, pointer); mist(F, j.env, F.r0, F.r0 + F.rows); weather(F, j.env, F.r0, F.r0 + F.rows);
     const hits = Trail.hits;
@@ -311,7 +313,7 @@ function frame(now) {
   for (let i = 0; i < reveal.length; i++) if (revealAt[i] >= 0) { reveal[i] = clamp((now - revealAt[i]) / 420); dirty = true; if (reveal[i] >= 1) revealAt[i] = -1; }
   if (intro) intro.step(now);
   follow(now, dt);
-  if (job) work(now - lastMove < 160 ? 6 : 9);       // a little of the next drawing: less while the camera is moving, so the scroll stays smooth
+  if (job) work(intro ? 40 : now - lastMove < 160 ? 6 : 9);   // a little of the next drawing: less while the camera is moving, so the scroll stays smooth. The opening build has the page to itself, so there a drawing is finished in the frame it starts in and the layers come in smoothly
 }
 
 /* ---------- the opening build: the page assembles itself, back to front ---------- */
@@ -321,7 +323,7 @@ function showAll() { reveal.fill(1); revealAt.fill(-1); dirty = true; }
 function playBuild() {                       // one layer at a time: sky, stars, sun and moon, the great peak together with the ranges behind it, clouds, each hill (the nearest with its shore), trees, then the water and its reflections, and last the boats and the stops, one by one up the mountain
   if (intro) return;
   window.scrollTo(0, 0);
-  const t0 = performance.now(), order = [[0], [TAG.STAR], [TAG.LIGHT]], gap = 220, n = world.shapes.length;
+  let t0 = -1; const armed = performance.now(), order = [[0], [TAG.STAR], [TAG.LIGHT]], gap = 220, n = world.shapes.length;   // t0: when the build starts counting. Not before the first, empty drawing is on screen: a page that has just opened is at its slowest, and that would eat the first layers
   const g = world.shapes.findIndex((s) => s.great), back = g > 0 && g < world.far ? world.far : 0;      // the great peak and the distant ranges behind it go up together, so no range is seen to arrive and then be covered over, or to turn up late behind the peak
   if (back) order.push([...Array(back).keys()].map((i) => TAG.TIER + i));
   for (let i = back; i < n; i++) { if (i === world.far) order.push([TAG.CLOUD]); order.push(i === n - 1 ? [TAG.TIER + i, world.tagShore] : [TAG.TIER + i]); }
@@ -337,6 +339,7 @@ function playBuild() {                       // one layer at a time: sky, stars,
   };
   intro = {
     step(now) {
+      if (t0 < 0) { if (lastFull <= armed && now - armed < 600) return; t0 = now; }
       const t = now - t0;
       order.forEach((tags, i) => { if (t >= i * gap) for (const tag of tags) if (reveal[tag] === 0 && revealAt[tag] < 0) revealAt[tag] = now; });
       since = t; if (t >= from) dirty = true;
