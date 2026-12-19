@@ -36,12 +36,13 @@ const STOPS = [
   { kind: 'observatory', x: 0.05, e: 0.7, zoom: 9,
     name: 'AWS', when: 'Jun 2026 to Aug 2026', role: 'Software Development Engineer Intern',
     text: 'Built a code review agent to find gaps in integration test coverage and write the missing tests. In production it reviewed 100+ code reviews and wrote 20+ tests a week.' },
-  { kind: 'tower', x: -0.025, e: 0.83, zoom: 9,
-    name: 'Stripe', when: 'Incoming', role: 'Software Engineer',
-    text: 'Joining Stripe as a software engineer.' },
+  // Left out for now. To bring it back, uncomment these three lines.
+  // { kind: 'tower', x: -0.025, e: 0.83, zoom: 9,
+  //   name: 'Stripe', when: 'Incoming', role: 'Software Engineer',
+  //   text: 'Joining Stripe as a software engineer.' },
   { kind: 'flag', x: 0, e: 1, zoom: 9,
     name: 'Get in touch', when: '', role: 'That is the climb so far.', text: 'If something here caught your eye, reach out. I am always glad to talk.',
-    links: [{ label: 'email', href: 'mailto:acy3@rice.edu' }, { label: 'github', href: 'https://github.com/alanyangrice' }, { label: 'linkedin', href: 'https://linkedin.com/in/achenyang' }, { label: 'x', href: 'https://x.com/AlanYang6783' }] },
+    links: [{ label: 'email', href: 'mailto:acy3@rice.edu' }, { label: 'github', href: 'https://github.com/alanyangrice' }, { label: 'linkedin', href: 'https://www.linkedin.com/in/alan-c-yang/' }, { label: 'x', href: 'https://x.com/AlanYang6783' }] },
 ];
 
 /* TO ADD A PROJECT: add one object to PROJECTS. Each is a boat on the lake. They are not scroll stops: from the whole view, clicking a boat (or "projects" under the name)
@@ -71,6 +72,7 @@ const TRAIL = {
 
 const Trail = {
   stops: STOPS,
+  grow: null,                              // while the page builds itself: (k) => how far item k has appeared, 0 to 1. Item 0 is the boats, item i + 1 is stop i. null: everything is there
   projects: PROJECTS,
   pick: -1,                                // the project whose card is open, or -1
   hover: -1,                               // the boat under the pointer, or -1
@@ -175,8 +177,16 @@ const Trail = {
     const fleet = () => this.fleet(F, env, { px, lit, write, night, dark });
     const night = clamp((0.45 - env.d) / 0.2), dark = [0.03, 0.04, 0.07], t = env.t;
     const sun = mix3([0.52, 0.58, 0.76], [1, 1, 1], smooth(0.05, 0.6, env.d)), lit = (a, k = 1) => [a[0] * sun[0] * k, a[1] * sun[1] * k, a[2] * sun[2] * k];
+    let gate = 1;                                                                    // how much of the thing being drawn has appeared yet (see grow): below 1, only that share of its cells is laid down
+    const gated = (g, draw) => {                                                     // draw one stop, or the boats, part-way in: the same cells every frame, more of them as g rises
+      if (g >= 1) return draw();
+      gate = g;
+      F.put = function (r, c, ...rest) { if (h2(Math.floor(c), r, 77) < g) Grid.prototype.put.call(this, r, c, ...rest); };
+      F.back = function (r, c, ...rest) { if (h2(Math.floor(c), r, 77) < g) Grid.prototype.back.call(this, r, c, ...rest); };
+      try { draw(); } finally { gate = 1; delete F.put; delete F.back; }
+    };
     const px = (r, c, col, a = 0.96, g = 0, gcol = col) => {                         // one cell of a drawing: a block of colour, and a character on it if given
-      const at = F.at(r, c); if (at < 0) return;
+      const at = F.at(r, c); if (at < 0 || (gate < 1 && h2(Math.floor(c), r, 77) >= gate)) return;
       F.ch[at] = 0; F.tag[at] = TAG.LIFE; F.back(r, c, col, a);                     // (its own layer, so a cloud behind it never softens its edges)
       if (g) F.put(r, c, g, gcol, TAG.LIFE);
     };
@@ -442,8 +452,11 @@ const Trail = {
       }
     };
 
-    fleet();
+    const grown = (k) => this.grow ? this.grow(k) : 1;
+    if (grown(0) > 0) gated(grown(0), fleet);
     STOPS.forEach((s, i) => {
+      if (grown(i + 1) <= 0) return;
+      gated(grown(i + 1), () => {
       const p = this.spot(s), c = Math.round(p.c), r = Math.round(p.r), on = this.active === i || this.active < 0, h = Math.max(2, Math.round(1.6 * ZOOM));
       ({ cottage, camp, dome, station, expedition, hut, observatory, tower, flag })[s.kind](c, s.kind === 'flag' ? r - 1 : r, h, 3 + i * 2.3);
       const label = s.name.toUpperCase(), reach = s.kind === 'flag' ? 4 : Math.round(h * 1.5) + (s.kind === 'cottage' ? 3 : 1);
@@ -451,6 +464,7 @@ const Trail = {
       const lc = under ? c - (label.length >> 1) : c + reach + 1 + label.length < F.c0 + F.cols - 1 ? c + reach + 1 : c - reach - 1 - label.length;
       write(label, lc, lr, mul3(TRAIL.text, under || on ? 1 : 0.7));
       this.hits.push({ i, c0: Math.min(c - reach, lc) - 1, c1: Math.max(c + reach, lc + label.length) + 1, r0: r - Math.round(h * 1.5) - 1, r1: lr + 1.5 });
+      });
     });
   },
 
@@ -506,8 +520,8 @@ const Trail = {
       this.hits.push({ boat: i, c0: c - half - 3, c1: c + half + 3, r0: wr - top - 3, r1: wr + 2.5 });
       span.c0 = Math.min(span.c0, c - half); span.c1 = Math.max(span.c1, c + half); span.r = Math.min(span.r, wr - top);
     }
-    const word = 'PROJECTS', wc = Math.round((span.c0 + span.c1) / 2) - (word.length >> 1), wr0 = Math.round(span.r) - (this.named ? 5 : 2);   // (just over the masts; higher when every boat has its name showing, to leave those room)   // one word over the fleet, to say what the boats are; clicking it goes down to them
-    if (!names.some(([r, a, b]) => r === wr0 && a < wc + word.length + 1 && b > wc - 1)) write(word, wc, wr0, TRAIL.text);   // a boat's name, showing because the pointer is on it, takes the word's place if the two would collide
+    const word = 'PROJECTS', wc = Math.round((span.c0 + span.c1) / 2) - (word.length >> 1), wr0 = Math.round(span.r) - (this.named ? 5 : 3);   // (a row above where the tallest boat's name goes, so a name never lands on it; higher when every boat has its name showing)   // one word over the fleet, to say what the boats are; clicking it goes down to them
+    write(word, wc, wr0, TRAIL.text);
     this.hits.push({ boat: Math.max(0, this.pick), title: true, c0: wc - 2, c1: wc + word.length + 2, r0: wr0 - 1.5, r1: wr0 + 1.5 });
   },
 

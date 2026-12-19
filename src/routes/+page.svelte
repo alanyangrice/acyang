@@ -1,9 +1,5 @@
 <svelte:head>
 	<title>Alan Yang</title>
-	<meta
-		name="description"
-		content="Alan Yang's personal site: Mount Rainier over a lake, drawn in text characters and following your clock. His experience is the climb, and his projects are the boats on the lake."
-	/>
 	<link rel="icon" href="/favicon.png" />
 	<link rel="preload" href="/JetBrainsMono-400.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
 	<link rel="stylesheet" href="/site.css" />
@@ -36,11 +32,11 @@
     <nav id="rail" aria-label="Stops on the climb"></nav>
     <aside id="label" class="plate fades" aria-label="Alan Yang">
   <h1>Alan Yang</h1>
-  <p id="about">I build software, co-founded a startup that was acquired, and train models to beat me at checkers. Recent Rice graduate, joining Stripe next.</p>
+  <p id="about">I build software, co-founded a startup that was acquired, and train models to beat me at checkers. Recent Rice graduate.</p>
   <div id="contact">
     <a href="mailto:acy3@rice.edu">email</a>
     <a href="https://github.com/alanyangrice" target="_blank" rel="noopener">github</a>
-    <a href="https://linkedin.com/in/achenyang" target="_blank" rel="noopener">linkedin</a>
+    <a href="https://www.linkedin.com/in/alan-c-yang/" target="_blank" rel="noopener">linkedin</a>
     <a href="https://x.com/AlanYang6783" target="_blank" rel="noopener">x</a>
   </div>
     </aside>

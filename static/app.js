@@ -262,7 +262,7 @@ function frame(now) {
 
 function showAll() { reveal.fill(1); revealAt.fill(-1); dirty = true; }
 
-function playBuild() {                       // back to front, one layer at a time: sky, stars, sun and moon, each range, clouds, each hill (the nearest with its shore), trees, then the water and its reflections
+function playBuild() {                       // back to front, one layer at a time: sky, stars, sun and moon, each range, clouds, each hill (the nearest with its shore), trees, then the water and its reflections, and last the boats and the stops, one by one up the mountain
   if (intro) return;
   window.scrollTo(0, 0);
   const t0 = performance.now(), order = [[0], [TAG.STAR], [TAG.LIGHT]], gap = 220, n = world.shapes.length;
@@ -270,14 +270,18 @@ function playBuild() {                       // back to front, one layer at a ti
   order.push([world.tagTree], [TAG.WATER], [TAG.LIFE, TAG.WX, TAG.LAND]);
   introDone = false; cards();
   reveal.fill(0); revealAt.fill(-1); dirty = true;
+  const items = Trail.stops.length + 1, pace = 130, grow = 260, from = (order.length - 1) * gap + 250;   // then what stands on the scene, from the bottom up and quickly: the boats, the cabin, each experience, the flag
+  let since = 0;
+  Trail.grow = (k) => clamp((since - from - k * pace) / grow);
   const finish = (quick) => {
-    showAll(); intro = null; introDone = true; cards();
+    Trail.grow = null; showAll(); intro = null; introDone = true; cards();
   };
   intro = {
     step(now) {
       const t = now - t0;
       order.forEach((tags, i) => { if (t >= i * gap) for (const tag of tags) if (reveal[tag] === 0 && revealAt[tag] < 0) revealAt[tag] = now; });
-      if (t >= order.length * gap + 450) finish(false);
+      since = t; if (t >= from) dirty = true;
+      if (t >= from + items * pace + grow + 200) finish(false);
     },
     skip() { finish(true); },
   };
