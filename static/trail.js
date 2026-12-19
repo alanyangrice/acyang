@@ -95,9 +95,11 @@ const Trail = {
     return Math.floor(bank.top[clamp(Math.round(c), 0, world.cols - 1)]);
   },
   spot(s) {                                // where a stop stands, as a cell of the scene at its present zoom
-    if (s.kind === 'flag' && world.ice) {    // the flag stands on the skyline itself, at its own column: the summit is broad, and its highest point may be a little to one side
-      const c = world.peak.cx + s.x * world.peak.w;
-      return { c, r: Math.floor(world.ice.top[clamp(Math.round(c), 0, world.cols - 1)]) + 1 };
+    if (s.kind === 'flag' && world.ice) {    // the flag stands on the skyline itself, at the very top of the summit
+      const top = world.ice.top, mid = Math.round(world.peak.cx + s.x * world.peak.w), reach = Math.round(world.peak.w * 0.05);
+      let c = clamp(mid, 0, world.cols - 1);                                         // the highest point of the middle crown, which the lie of the rock puts a little off the mountain's centre line
+      for (let k = Math.max(0, mid - reach); k <= Math.min(world.cols - 1, mid + reach); k++) if (top[k] < top[c] - 1e-6) c = k;
+      return { c, r: Math.floor(top[c]) + 1 };
     }
     if (s.on !== 'meadow') return this.at(s.x, s.e);
     const c = world.peak.cx + s.x * world.peak.w;

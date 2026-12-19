@@ -251,15 +251,16 @@ const SCENES = {
       const { cols: C, hero: R, H0 } = world, rand = rng(world.seed + 5);
       peaks(this.style, { seed: 77, grain: 71, every: 15, lo: 0.1, hi: 0.2, kind: K.BACK, edge: [0.62, 0.69, 0.88], tone: [0.4, 0.47, 0.66], haze: 3 });      // lower ranges far behind, so the great peak does not stand in an empty sky: the farthest, palest one...
       peaks(this.style, { seed: 78, grain: 74, every: 11, lo: 0.09, hi: 0.22, kind: K.BACK, edge: [0.6, 0.66, 0.84], tone: [0.33, 0.39, 0.56], haze: 2 });   // ...and a nearer, more jagged one
-      volcano(this.style, { at: 0.62, high: 0.4, snowline: 0.6 });
+      const at = mix(0.46, 0.62, smooth(1.3, 2.4, C / R)), d = at - 0.62;   // on a wide screen the peak stands right of centre; on an upright one (a phone) it comes in to the middle, so the climb and its names are not crowded against the right edge
+      volcano(this.style, { at, high: 0.4, snowline: 0.6 });
       const crest = (top, alb) => { for (let c = 0; c < C; c++) if (h2(c, 7, 91) < 0.7) setL(c, Math.floor(top[c]) - 1, pick('^"^\'^', h2(c, 8, 92)), K.PINE, alb, { rel: 0.9 }); };
-      crest(hills(81, [0.7, 1.7, 3.9], 0.13 * R, 2.2, K.MID, [0.3, 0.46, 0.44], [0.17, 0.28, 0.3], 0.7, (u) => 0.5 + 0.8 * Math.pow(Math.abs(u - 0.58) * 2, 1.2)), [0.14, 0.32, 0.3]);    // forested ridges that frame the foot of the peak: a far one...
+      crest(hills(81, [0.7, 1.7, 3.9], 0.13 * R, 2.2, K.MID, [0.3, 0.46, 0.44], [0.17, 0.28, 0.3], 0.7, (u) => 0.5 + 0.8 * Math.pow(Math.abs(u - 0.58 - d) * 2, 1.2)), [0.14, 0.32, 0.3]);    // forested ridges that frame the foot of the peak: a far one...
       crest(hills(82, [1.1, 2.6, 5.3], 0.12 * R, 1.6, K.MID, [0.26, 0.44, 0.34], [0.1, 0.22, 0.17], 0.3, (u) => 0.3 + 1.05 * Math.pow(Math.abs(u - 0.5) * 2, 1.5)), [0.1, 0.3, 0.24]);   // ...and a nearer, darker one
       const meadow = hills(83, [2.1, 4.7, 9.3], 0.035 * R, 1.8, K.NEAR, [0.36, 0.52, 0.3], [0.11, 0.2, 0.12], 0.1);
       for (let c = world.win.c0; c < Math.min(C, world.win.c0 + world.win.cols); c++) for (let r = Math.max(Math.floor(meadow[c]) + 1, world.win.r0); r < H0; r++)   // wildflowers through the meadow, thicker in drifts
         if (h2(c, r, 111) < 0.05 + 0.2 * smooth(0.5, 0.75, vnoise(c / (9 * Z), r / (2 * Z), 112))) setL(c, r, '*', K.BLOOM, [0.36, 0.52, 0.3], { rel: rand() });
       forest(meadow, { seed: 91, gap: 1.6, small: 4, tall: 9.5, depth: 1.2, slim: true, leafy: 0.24, crown: 2.2, alb: [0.09, 0.31, 0.27], bg: [0.04, 0.14, 0.12],     // subalpine firs in clumps, the view of the peak left open
-        where: (u) => (vnoise(u * 9, 3, 92) > 0.55 ? 0.8 : 0.05) * (u > 0.42 && u < 0.74 ? 0.25 : 1) });
+        where: (u) => (vnoise(u * 9, 3, 92) > 0.55 ? 0.8 : 0.05) * (u > 0.42 + d && u < 0.74 + d ? 0.25 : 1) });
     },
   },
 };
