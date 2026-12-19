@@ -105,7 +105,7 @@ function setL(c, r, ch, kind, alb, o = {}) {
   const i = r * win.cols + c; c += win.c0; r += win.r0;
   if (ZOOM > 2.4 && (kind === K.PINE || kind === K.LEAF || kind === K.TRUNK)) {   // moving in, the camera goes through the trees: they thin out a cell at a time and the ground they stood on stays
     const left = 1 - smooth(2.4, 4, ZOOM);
-    if (h2(c, r, 98) >= left) return -1;
+    if (anchored(c, r, 98) >= left) return -1;
   }
   L.ch[i] = typeof ch === 'string' ? ch.charCodeAt(0) : ch; L.kind[i] = kind;
   L.alb[i * 3] = alb[0]; L.alb[i * 3 + 1] = alb[1]; L.alb[i * 3 + 2] = alb[2];
@@ -227,23 +227,23 @@ function leafy(c0, base, ry, id) {        // a round tree: a few overlapping lum
   for (let k = 0; k < 3; k++) setL(c0, base - k, '|', K.TRUNK, [0.36, 0.26, 0.18], { bg: [0.1, 0.08, 0.06] });
   const lumps = [[0, 0, 1, 1], [-0.55, 0.3, 0.62, 0.62], [0.55, 0.22, 0.6, 0.66], [0.12, -0.5, 0.6, 0.55]];
   for (let dy = -ry - 1; dy <= ry; dy++) for (let dx = -rx - 2; dx <= rx + 2; dx++) {
-    const rough = 0.9 + 0.18 * h2(c0 + dx, cy + dy, 62);
+    const rough = 0.9 + 0.18 * anchored(c0 + dx, cy + dy, 62);
     if (!lumps.some(([lx, ly, sx, sy]) => ((dx - lx * rx) / (sx * rx + 0.3)) ** 2 + ((dy - ly * ry) / (sy * ry + 0.3)) ** 2 < rough)) continue;
-    setL(c0 + dx, cy + dy, pick('&&%&@', h2(c0 + dx, cy + dy, 61)), K.LEAF, [0.2, 0.55, 0.25],
+    setL(c0 + dx, cy + dy, pick('&&%&@', anchored(c0 + dx, cy + dy, 61)), K.LEAF, [0.2, 0.55, 0.25],
       { face: dx > rx * 0.3 ? 1 : dx < -rx * 0.3 ? -1 : 0, rel: id, fade: clamp(0.5 - dy / (2 * ry)), bg: [0.1, 0.3, 0.14], bga: 1.92 });
   }
 }
 
 function forest(top, o) {                 // plant a wood along a ridge. o.where(u) says how thick it is at u (0 left edge, 1 right edge), from 0 open ground to 1
-  const { cols: C, H0, win } = world, rand = rng(world.seed + o.seed), trees = [], Z0 = Z / ZOOM, reach = 14 * Z;
-  for (let b = 1; b < C / ZOOM - 1; b += 1 + Math.floor(rand() * 2 * o.gap * Z0)) {     // placed on the unzoomed scene, so every tree stands on the same spot at every zoom
-    const c = Math.min(C - 1, Math.round(b * ZOOM));
-    if (rand() > o.where(c / C)) continue;
+  const { cols: C, H0, win } = world, rand = rng(world.seed + o.seed), trees = [], Z0 = Z / ZOOM, reach = 14 * Z, B = Math.round(C / ZOOM);   // B: how many columns wide the scene is unzoomed
+  for (let b = 1; b < B - 1; b += 1 + Math.floor(rand() * 2 * o.gap * Z0)) {            // placed on the unzoomed scene, so every tree stands on the same spot at every zoom.
+    const c = Math.min(C - 1, Math.round(b * C / B));                                   // Nothing here may depend on the zoom: one tree deciding differently would shift every number dealt after it, and the whole wood with it
+    if (rand() > o.where(b / B)) continue;
     const size = rand(), down = Math.round(Math.floor(rand() * (o.depth || 0) * Z0) * ZOOM);          // a tree standing lower on the bank is nearer, so a little larger
-    const tree = { c, base: Math.min(H0 - 2, Math.floor(top[c]) + down), h: Math.round(mix(o.small, o.tall, size * size) * Z * (1 + 0.1 * down / Z)), leaf: rand() < (o.leafy || 0), id: rand() };
+    const tree = { c, b, far: (top[c] + down) / ZOOM, base: Math.min(H0 - 2, Math.floor(top[c]) + down), h: Math.round(mix(o.small, o.tall, size * size) * Z * (1 + 0.1 * down / Z)), leaf: rand() < (o.leafy || 0), id: rand() };
     if (c > win.c0 - reach && c < win.c0 + win.cols + reach && !(world.overlay && world.overlay.clearing(c))) trees.push(tree);                         // only the ones that can reach the screen are drawn
   }
-  trees.sort((p, q) => p.base - q.base || q.h - p.h);                              // far ones first, so the near ones stand in front
+  trees.sort((p, q) => Math.abs(p.far - q.far) > 0.26 ? p.far - q.far : p.b - q.b);     // far ones first, so the near ones stand in front; trees level with each other keep one order at every zoom
   for (const t of trees) if (t.leaf) leafy(t.c, t.base, Math.max(2, Math.round(Math.min(t.h * 0.3, (o.crown || 9) * Z))), t.id); else pine(t.c, t.base, t.h, o);
 }
 
@@ -266,7 +266,7 @@ const SCENES = {
       peaks(this.style, { seed: 78, grain: 74, every: 11, lo: 0.09, hi: 0.22, kind: K.BACK, edge: [0.6, 0.66, 0.84], tone: [0.33, 0.39, 0.56], haze: 2 });   // ...and a nearer, more jagged one
       const at = mix(0.46, 0.62, smooth(1.3, 2.4, C / R)), d = at - 0.62;   // on a wide screen the peak stands right of centre; on an upright one (a phone) it comes in to the middle, so the climb and its names are not crowded against the right edge
       volcano(this.style, { at, high: 0.4, snowline: 0.6 });
-      const crest = (top, alb) => { for (let c = 0; c < C; c++) if (h2(c, 7, 91) < 0.7) setL(c, Math.floor(top[c]) - 1, pick('^"^\'^', h2(c, 8, 92)), K.PINE, alb, { rel: 0.9 }); };
+      const crest = (top, alb) => { for (let c = 0; c < C; c++) if (anchored(c, 0, 91) < 0.7) setL(c, Math.floor(top[c]) - 1, pick('^"^\'^', anchored(c, 0, 92)), K.PINE, alb, { rel: 0.9 }); };
       crest(hills(81, [0.7, 1.7, 3.9], 0.13 * R, 2.2, K.MID, [0.3, 0.46, 0.44], [0.17, 0.28, 0.3], 0.7, (u) => 0.5 + 0.8 * Math.pow(Math.abs(u - 0.58 - d) * 2, 1.2)), [0.14, 0.32, 0.3]);    // forested ridges that frame the foot of the peak: a far one...
       crest(hills(82, [1.1, 2.6, 5.3], 0.12 * R, 1.6, K.MID, [0.26, 0.44, 0.34], [0.1, 0.22, 0.17], 0.3, (u) => 0.3 + 1.05 * Math.pow(Math.abs(u - 0.5) * 2, 1.5)), [0.1, 0.3, 0.24]);   // ...and a nearer, darker one
       const meadow = hills(83, [2.1, 4.7, 9.3], 0.035 * R, 1.8, K.NEAR, [0.36, 0.52, 0.3], [0.11, 0.2, 0.12], 0.1);

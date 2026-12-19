@@ -76,7 +76,7 @@ const TRAIL = {
 
 const Trail = {
   stops: STOPS,
-  climber: false,                          // true: a small figure stands by the flag at the summit
+  climber: true,                           // a small figure stands on the summit cairn, one hand on the flagpole, when the view is close enough to make him out
   quiet: false,                            // true while the low-detail underlay is drawn: no names, which would be seen blown up to several times their size
   grow: null,                              // while the page builds itself: (k) => how far item k has appeared, 0 to 1. Item 0 is the boats, item i + 1 is stop i. null: everything is there
   projects: PROJECTS,
@@ -217,12 +217,12 @@ const Trail = {
         px(r + 1 + k, c + j, mul3(tone, 1.06 - 0.16 * k), 0.92, pick('._,-.', h2(c + j, r + k, 6)), mul3(tone, 0.78));
       }
     };
-    const fir = (c, r, h) => {                                                       // a small subalpine fir: narrow tiers on a short trunk
+    const fir = (c, r, h, tiers = 7) => {                                            // a small subalpine fir: narrow tiers on a short trunk. The number of tiers is the tree's own, so it keeps its outline as the view moves in
       const trunk = Math.max(1, Math.round(h * 0.12)), green = lit([0.1, 0.24, 0.19]);
       for (let i = 0; i < trunk; i++) px(r - i, c, lit([0.25, 0.17, 0.12]), 0.97);
       for (let i = 0; i < h - trunk; i++) {
-        const tier = 1 - (i % 3) / 4.5, half = Math.max(0, Math.round((i + 1) * 0.42 * tier));
-        for (let j = -half; j <= half; j++) px(r - h + 1 + i, c + j, mul3(green, j < 0 ? 1.2 : 0.85), 0.96, pick('^A/\\*', h2(c + j, r - i, 9)), mul3(green, 1.7));
+        const tier = 1 - (i * tiers / (h - trunk) % 1) / 1.5, half = Math.max(0, Math.round((i + 1) * 0.42 * tier));
+        for (let j = -half; j <= half; j++) px(r - h + 1 + i, c + j, mul3(green, j < 0 ? 1.2 : 0.85), 0.96, pick('^A/\\*', anchored(c + j, r - i, 9)), mul3(green, 1.7));
       }
     };
     const tent = (c, r, h, tone, glow) => {                                          // a ridge tent h rows tall, its foot centred on (c, r): a lit face and a shaded one, and a door that glows after dark
@@ -430,7 +430,7 @@ const Trail = {
     const cottage = (c, r, h, seed) => {                                             // a log cabin on the grass: walls, a steep roof with a chimney, a door, two windows that light the ground after dark
       const half = Math.max(2, Math.round(h * 1.5)), wall = Math.max(1, Math.round(h * 0.5)), pitch = Math.max(2, Math.round(h * 0.55)), eave = Math.max(1, Math.round(h * 0.16)), winter = env.snowCover > 0.3;
       const win = Math.round(half * 0.58), warm = (j) => night * clamp(1 - Math.min(Math.abs(j - win), Math.abs(j + win)) / (half * 0.55));   // how much window light reaches a column
-      if (h >= 4) for (const [off, tall] of [[-2.6, 1.9], [-3.5, 1.3], [2.7, 1.5]]) { const fc = c + Math.round(h * off); fir(fc, this.crest(fc), Math.round(h * tall)); }   // a few firs around the clearing, each standing on the bank
+      if (h >= 4) for (const [off, tall] of [[-2.6, 1.9], [-3.5, 1.3], [2.7, 1.5]]) { const fc = c + Math.round(h * off); fir(fc, this.crest(fc), Math.round(h * tall), Math.round(tall * 5.5)); }   // a few firs around the clearing, each standing on the bank
       for (let i = 0; i < wall; i++) for (let j = -half; j <= half; j++)
         px(r - i, c + j, mix3(lit(TRAIL.wood, 1 - 0.18 * (i % 2)), [0.8, 0.52, 0.26], 0.4 * warm(j)), 0.97, h >= 6 ? (Math.abs(j) === half ? '#' : '=') : 0, lit(TRAIL.wood, 0.62));
       for (let k = 0; k < pitch; k++) {
@@ -465,16 +465,19 @@ const Trail = {
         for (let j = 1; j <= len; j++) px(r - pole + 1 + i, c + j, mul3(red, 1 - 0.18 * ((j + Math.floor(t * 3)) % 4 === 0)), 0.95);
         if (cloth === 1) F.put(r - pole + 1, c + 1, '>', [1, 0.5, 0.4], TAG.LIFE);
       }
-      if (Trail.climber) {                                                           // a climber beside the flag, arms up: Alan at the top (off unless Trail.climber is set)
-        const tall = Math.max(2, Math.round(h * 0.72)), wide = h >= 5 ? Math.max(2, Math.round(h * 0.28)) : 1, legs = Math.max(1, Math.round(tall * 0.4)), head = Math.max(1, Math.round(tall * 0.2)), body = tall - legs - head;
-        const x0 = Math.round(c - (h >= 5 ? h * 1.25 : 2)) - wide, top = world.ice ? world.ice.top : null, col = clamp(x0 + (wide >> 1), 0, world.cols - 1);
-        const base = top ? Math.floor(top[col]) : r, jacket = [0.98, 0.78, 0.22], skin = [0.93, 0.74, 0.6], dark = [0.2, 0.22, 0.3];
-        for (let i = 0; i < legs; i++) for (let j = 0; j < wide; j++) if (wide < 3 || j !== (wide >> 1) || i >= legs - 1 || wide % 2 === 0) px(base - i, x0 + j, lit(i === 0 ? [0.14, 0.14, 0.18] : dark, j < wide / 2 ? 1 : 0.82), 0.97);
-        for (let i = 0; i < body; i++) for (let j = 0; j < wide; j++) px(base - legs - i, x0 + j, lit(jacket, j < wide / 2 ? 1 : 0.84), 0.97, h >= 8 && j === (wide >> 1) && i < body - 1 ? '|' : 0, lit(jacket, 0.6));
-        const hw = Math.max(1, Math.round(wide * 0.6)), hx = x0 + ((wide - hw) >> 1);
-        for (let i = 0; i < head; i++) for (let j = 0; j < hw; j++) px(base - legs - body - i, hx + j, lit(i === head - 1 && head > 1 ? [0.75, 0.2, 0.2] : skin), 0.97);   // a red hat
-        if (h >= 5) { const sh = base - legs - body + 1, reach = Math.max(2, Math.round(tall * 0.34)), lift = Math.sin(t * 2.2 + seed) > 0.6 ? 1 : 0;      // both arms up, and now and then a wave
-          for (let k = 1; k <= reach; k++) { px(sh - k + 1, x0 - k, lit(k === reach ? skin : jacket), 0.97); px(sh - k + 1 - (k > 1 ? lift : 0), x0 + wide - 1 + k, lit(k === reach ? skin : jacket, 0.86), 0.97); } }
+      if (Trail.climber && h >= 5) {                                                 // a climber on the cairn with one hand on the flagpole: Alan at the top. Only from close by: he fades out as the view pulls back
+        const a = 0.97 * clamp((h - 4) / 4), tall = Math.max(2, Math.round(h * 0.72)), wide = Math.max(2, Math.round(h * 0.28)), legs = Math.max(1, Math.round(tall * 0.4)), head = Math.max(1, Math.round(tall * 0.2)), body = tall - legs - head;
+        const gap = Math.max(2, Math.round(h * 0.2)), x0 = c - gap - wide, R = Math.round(h * 0.3), off = gap + (wide >> 1) + 1;                     // off: how far left of the pole the climber's middle is
+        const base = off <= R * 2 ? r - R + Math.max(0, Math.ceil(off / 2) - 1) : r;                                                              // standing on the stones where they are that wide, else on the snow
+        const jacket = [0.98, 0.78, 0.22], skin = [0.93, 0.74, 0.6], dark = [0.2, 0.22, 0.3];
+        for (let i = 0; i < legs; i++) for (let j = 0; j < wide; j++) if (wide < 3 || j !== (wide >> 1) || i >= legs - 1 || wide % 2 === 0) px(base - i, x0 + j, lit(i === 0 ? [0.14, 0.14, 0.18] : dark, j < wide / 2 ? 1 : 0.82), a);
+        for (let i = 0; i < body; i++) for (let j = 0; j < wide; j++) px(base - legs - i, x0 + j, lit(jacket, j < wide / 2 ? 1 : 0.84), a, h >= 8 && j === (wide >> 1) && i < body - 1 ? '|' : 0, lit(jacket, 0.6));
+        const hw = Math.max(1, Math.round(wide * 0.6)), hx = x0 + ((wide - hw) >> 1), sh = base - legs - body + 1;
+        for (let i = 0; i < head; i++) for (let j = 0; j < hw; j++) px(base - legs - body - i, hx + j, lit(i === head - 1 && head > 1 ? [0.75, 0.2, 0.2] : skin), a);   // a red hat
+        for (let k = 1; k <= gap; k++) px(sh - Math.round(k / gap), x0 + wide - 1 + k, lit(k === gap ? skin : jacket, 0.86), a);                   // the near arm reaches across, and the hand closes on the pole
+        px(sh - 1, c, lit(skin, 0.9), a);
+        const reach = Math.max(2, Math.round(tall * 0.34)), lift = Math.sin(t * 2.2 + seed) > 0.6 ? 1 : 0;                                         // the other arm is up, and now and then it waves
+        for (let k = 1; k <= reach; k++) px(sh - k + 1 - (k > 1 ? lift : 0), x0 - k, lit(k === reach ? skin : jacket), a);
       }
     };
 
