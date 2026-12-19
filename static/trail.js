@@ -76,6 +76,7 @@ const TRAIL = {
 
 const Trail = {
   stops: STOPS,
+  climber: false,                          // true: a small figure stands by the flag at the summit
   quiet: false,                            // true while the low-detail underlay is drawn: no names, which would be seen blown up to several times their size
   grow: null,                              // while the page builds itself: (k) => how far item k has appeared, 0 to 1. Item 0 is the boats, item i + 1 is stop i. null: everything is there
   projects: PROJECTS,
@@ -463,6 +464,17 @@ const Trail = {
         const len = Math.max(1, Math.round((cloth / 2 - Math.abs(i + 0.5 - cloth / 2)) * 2.6 + 1 + wave));
         for (let j = 1; j <= len; j++) px(r - pole + 1 + i, c + j, mul3(red, 1 - 0.18 * ((j + Math.floor(t * 3)) % 4 === 0)), 0.95);
         if (cloth === 1) F.put(r - pole + 1, c + 1, '>', [1, 0.5, 0.4], TAG.LIFE);
+      }
+      if (Trail.climber) {                                                           // a climber beside the flag, arms up: Alan at the top (off unless Trail.climber is set)
+        const tall = Math.max(2, Math.round(h * 0.72)), wide = h >= 5 ? Math.max(2, Math.round(h * 0.28)) : 1, legs = Math.max(1, Math.round(tall * 0.4)), head = Math.max(1, Math.round(tall * 0.2)), body = tall - legs - head;
+        const x0 = Math.round(c - (h >= 5 ? h * 1.25 : 2)) - wide, top = world.ice ? world.ice.top : null, col = clamp(x0 + (wide >> 1), 0, world.cols - 1);
+        const base = top ? Math.floor(top[col]) : r, jacket = [0.98, 0.78, 0.22], skin = [0.93, 0.74, 0.6], dark = [0.2, 0.22, 0.3];
+        for (let i = 0; i < legs; i++) for (let j = 0; j < wide; j++) if (wide < 3 || j !== (wide >> 1) || i >= legs - 1 || wide % 2 === 0) px(base - i, x0 + j, lit(i === 0 ? [0.14, 0.14, 0.18] : dark, j < wide / 2 ? 1 : 0.82), 0.97);
+        for (let i = 0; i < body; i++) for (let j = 0; j < wide; j++) px(base - legs - i, x0 + j, lit(jacket, j < wide / 2 ? 1 : 0.84), 0.97, h >= 8 && j === (wide >> 1) && i < body - 1 ? '|' : 0, lit(jacket, 0.6));
+        const hw = Math.max(1, Math.round(wide * 0.6)), hx = x0 + ((wide - hw) >> 1);
+        for (let i = 0; i < head; i++) for (let j = 0; j < hw; j++) px(base - legs - body - i, hx + j, lit(i === head - 1 && head > 1 ? [0.75, 0.2, 0.2] : skin), 0.97);   // a red hat
+        if (h >= 5) { const sh = base - legs - body + 1, reach = Math.max(2, Math.round(tall * 0.34)), lift = Math.sin(t * 2.2 + seed) > 0.6 ? 1 : 0;      // both arms up, and now and then a wave
+          for (let k = 1; k <= reach; k++) { px(sh - k + 1, x0 - k, lit(k === reach ? skin : jacket), 0.97); px(sh - k + 1 - (k > 1 ? lift : 0), x0 + wide - 1 + k, lit(k === reach ? skin : jacket, 0.86), 0.97); } }
       }
     };
 

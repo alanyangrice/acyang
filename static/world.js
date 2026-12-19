@@ -4,7 +4,7 @@
 
 let CW = 8, CH = 16, FS = 13, Z = 1, ZOOM = 1;   // one character cell in CSS pixels, the font size, the scale every feature is sized by, and how far the camera is zoomed in
 const TAU = Math.PI * 2;
-function setCell(w, zoom = 1) { CW = w; CH = w * 2; FS = w * 1.625; ZOOM = zoom; Z = 8 / w * zoom; }   // zoomed in, the same scene is laid out on a grid that many times larger
+function setCell(w, zoom = 1) { CW = w; CH = w * 2; FS = w * 1.625; ZOOM = zoom; Z = 8 / w * zoom; AL = Math.max(0, Math.round(Math.log2(zoom))); AS = zoom / (1 << AL); }   // zoomed in, the same scene is laid out on a grid that many times larger
 const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
 const mix = (a, b, t) => a + (b - a) * t;
 const mix3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
@@ -12,6 +12,19 @@ const mul3 = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 const smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 const fract = (x) => x - Math.floor(x);
 const h2 = (a, b, s = 0) => fract(Math.sin(a * 12.9898 + b * 78.233 + s * 37.719) * 43758.5453);
+/* A random number for a cell that stays with the ground as the camera zooms. The numbers live on a lattice fixed to the scene, of about one cell's spacing
+   at the present zoom (AS cells, at level AL); each time the zoom doubles the lattice is twice as fine, and every other point keeps the number it had.
+   So a tuft of grass or a mark on the water holds its place while the camera moves in, with new ones appearing between, instead of the whole texture being dealt again. */
+let AL = 0, AS = 1;
+const anchored = (c, r, s = 0) => {
+  let i = Math.floor(c / AS), j = Math.floor(r / AS), l = AL;
+  if (AS > 1) {                             // where the lattice is a little coarser than the cells, two neighbours can land on one point: the second gets a number of its own, so nothing is seen doubled
+    const dc = Math.floor((c - 1) / AS) === i, dr = Math.floor((r - 1) / AS) === j;
+    if (dc || dr) return h2(i * 2 + (dc ? 1 : 0) + 104729, j * 2 + (dr ? 1 : 0), s + 0.37 + l);
+  }
+  while (l > 0 && !(i & 1) && !(j & 1)) { i >>= 1; j >>= 1; l--; }
+  return h2(i + l * 7919, j, s);
+};
 const pick = (str, u) => str.charCodeAt(Math.min(str.length - 1, (u * str.length) | 0));
 const css = (c, a = 1) => `rgba(${Math.round(clamp(c[0]) * 255)},${Math.round(clamp(c[1]) * 255)},${Math.round(clamp(c[2]) * 255)},${a})`;
 
@@ -96,7 +109,7 @@ function setL(c, r, ch, kind, alb, o = {}) {
   }
   L.ch[i] = typeof ch === 'string' ? ch.charCodeAt(0) : ch; L.kind[i] = kind;
   L.alb[i * 3] = alb[0]; L.alb[i * 3 + 1] = alb[1]; L.alb[i * 3 + 2] = alb[2];
-  L.face[i] = o.face || 0; L.hash[i] = (h2(c, r, 50) * 255) | 0; L.den[i] = (h2(c, r, 54) * 255) | 0;
+  L.face[i] = o.face || 0; L.hash[i] = (anchored(c, r, 50) * 255) | 0; L.den[i] = (anchored(c, r, 54) * 255) | 0;
   L.rel[i] = o.rel === undefined ? 0 : o.rel; L.fade[i] = o.fade === undefined ? 1 : o.fade; L.layer[i] = world.shapes.length;
   if (o.bg) { L.bgalb[i * 3] = o.bg[0]; L.bgalb[i * 3 + 1] = o.bg[1]; L.bgalb[i * 3 + 2] = o.bg[2]; L.bga[i] = o.bga === undefined ? 1 : o.bga; }
   else L.bga[i] = 0;
@@ -258,7 +271,7 @@ const SCENES = {
       crest(hills(82, [1.1, 2.6, 5.3], 0.12 * R, 1.6, K.MID, [0.26, 0.44, 0.34], [0.1, 0.22, 0.17], 0.3, (u) => 0.3 + 1.05 * Math.pow(Math.abs(u - 0.5) * 2, 1.5)), [0.1, 0.3, 0.24]);   // ...and a nearer, darker one
       const meadow = hills(83, [2.1, 4.7, 9.3], 0.035 * R, 1.8, K.NEAR, [0.36, 0.52, 0.3], [0.11, 0.2, 0.12], 0.1);
       for (let c = world.win.c0; c < Math.min(C, world.win.c0 + world.win.cols); c++) for (let r = Math.max(Math.floor(meadow[c]) + 1, world.win.r0); r < H0; r++)   // wildflowers through the meadow, thicker in drifts
-        if (h2(c, r, 111) < 0.05 + 0.2 * smooth(0.5, 0.75, vnoise(c / (9 * Z), r / (2 * Z), 112))) setL(c, r, '*', K.BLOOM, [0.36, 0.52, 0.3], { rel: rand() });
+        if (anchored(c, r, 111) < 0.05 + 0.2 * smooth(0.5, 0.75, vnoise(c / (9 * Z), r / (2 * Z), 112))) setL(c, r, '*', K.BLOOM, [0.36, 0.52, 0.3], { rel: anchored(c, r, 113) });
       forest(meadow, { seed: 91, gap: 1.6, small: 4, tall: 9.5, depth: 1.2, slim: true, leafy: 0.24, crown: 2.2, alb: [0.09, 0.31, 0.27], bg: [0.04, 0.14, 0.12],     // subalpine firs in clumps, the view of the peak left open
         where: (u) => (vnoise(u * 9, 3, 92) > 0.55 ? 0.8 : 0.05) * (u > 0.42 + d && u < 0.74 + d ? 0.25 : 1) });
     },
@@ -614,7 +627,7 @@ function land(S, env, near) {             // light the land for this hour, seaso
           else if (vnoise(c / (0.5 * Z), r / (0.22 * Z), 183) > 0.68) back = [mix3(world.ice.col, [0.6, 0.7, 0.95], 0.22), 0.6 * fine];
         }
       } else if (meadow > 0.5) {           // low on the peak, close up: grass and heather, a flower here and there
-        const bloom = env.spring + env.summer > 0.5 && env.snowCover < 0.3 && h2(c, r, 44) < 0.014;
+        const bloom = env.spring + env.summer > 0.5 && env.snowCover < 0.3 && anchored(c, r, 44) < 0.014;
         ch = bloom ? 42 : pick(',"\'.v;,', u); deep = bloom ? null : 0.26 * (dn - 0.5);
         if (bloom) col = shade(u < 0.4 ? [0.7, 0.58, 1] : u < 0.7 ? [1, 0.5, 0.42] : [1, 0.9, 0.45], i, 0.95, 0.5);
         else if (vnoise(c / (0.5 * Z), r / (0.2 * Z), 185) > 0.7) back = [mix3(mc, [0, 0, 0], 0.14), 0.7 * fine];   // darker clumps of heather
@@ -685,16 +698,16 @@ function water(F, env, r0, r1) {          // slow marks that drift, the sky upsi
   const lights = [[env.sun, smooth(-0.05, 0.12, env.sun.elev) * (1 - env.cover * 0.8) * env.veil, mix3([1, 0.6, 0.35], [1, 0.95, 0.8], env.d)], [env.moon, env.m, [1, 0.92, 0.72]]];
   for (let r = Math.max(r0, H0); r < r1; r++) {
     const d = r - H0, dn = Math.min(1, d / zone), sr = H0 - 1 - Math.floor(d / world.mirror.scale);
-    const wob = Math.round(1.6 * Z * Math.sin(r * 1.3 / Z + t * 3.1) * (0.25 + dn)), p1 = h2(r, 1, 3) * TAU, p2 = h2(r, 2, 3) * TAU;
+    const wob = Math.round(1.6 * Z * Math.sin(r * 1.3 / Z + t * 3.1) * (0.25 + dn)), p1 = anchored(0, r, 301) * TAU, p2 = anchored(0, r, 302) * TAU;
     for (let c = F.c0; c < F.c0 + F.cols; c++) {
       const j = sr >= 0 ? S.at(sr, clamp(c + wob, 0, C - 1)) : -1, mirrored = j >= 0 && isLand(S.tag[j]);
       const v = 0.5 + 0.5 * Math.sin(c / Z * (1.05 - 0.55 * dn) + p1 - t * (2.6 + 3 * env.wind)) * Math.sin(c / Z * (0.31 - 0.12 * dn) + p2 + t * 1.3);
       const thr = 0.69 + 0.07 * dn + (mirrored ? 0.1 : 0);
-      let ch = v > thr + 0.1 ? 126 : v > thr ? 45 : v > thr - 0.08 && h2(c, r, 2) < 0.5 ? 46 : 0;
+      let ch = v > thr + 0.1 ? 126 : v > thr ? 45 : v > thr - 0.08 && anchored(c, r, 2) < 0.5 ? 46 : 0;
       let col = mul3(env.mark, (0.4 + 0.75 * v) * (1 - 0.45 * Math.min(1, d / (zone * 2.5))) * (mirrored ? 0.55 : 1));
-      if (j >= 0 && S.ch[j] > 32 && h2(c, r, 8) < 0.5 - 0.3 * dn) {          // bright things leave a trace
+      if (j >= 0 && S.ch[j] > 32 && anchored(c, r, 8) < 0.5 - 0.3 * dn) {          // bright things leave a trace
         const k = 0.55 - 0.25 * dn, m3 = Math.max(S.col[j * 3], S.col[j * 3 + 1], S.col[j * 3 + 2]);
-        if (m3 > 0.42) { ch = h2(c, r, 9) < 0.5 ? 45 : 61; col = [S.col[j * 3] * k, S.col[j * 3 + 1] * k, S.col[j * 3 + 2] * k]; }
+        if (m3 > 0.42) { ch = anchored(c, r, 9) < 0.5 ? 45 : 61; col = [S.col[j * 3] * k, S.col[j * 3 + 1] * k, S.col[j * 3 + 2] * k]; }
       }
       for (const [body, power, tint] of lights) {
         if (power < 0.02) continue;
@@ -720,7 +733,7 @@ function beachTone(env, wet) {             // pale dry stones below the grass, d
 function strand(F, env, r0, r1) {         // the shore in characters: the last of the grass, a strip of stones, a dark wet line at the water, a rock here and there
   const { cols: C, H0, beach, bank, shapes, tagShore: tag } = world, dry = beachTone(env, false), wet = beachTone(env, true), turf = shapes[shapes.length - 1].col;
   for (let r = Math.max(r0, H0); r < Math.min(r1, H0 + Math.ceil(world.beachMax) + 2); r++) for (let c = F.c0; c < F.c0 + F.cols; c++) {
-    const k = r - H0, j = F.at(r, c), u = h2(c, r, 97); if (j < 0) continue;
+    const k = r - H0, j = F.at(r, c), u = anchored(c, r, 97); if (j < 0) continue;
     if (k === Math.floor(beach[c]) && vnoise(c / (2.6 * Z), 5, 101) > 0.83) {                   // a few low, dark rocks sit on the waterline
       F.put(r, c, pick("'`.", u), mix3(dry, [1, 1, 1], 0.15), tag); F.back(r, c, mul3(dry, 0.36 + 0.1 * u), 1); continue;
     }
@@ -728,7 +741,7 @@ function strand(F, env, r0, r1) {         // the shore in characters: the last o
     F.bga[j] = 0;
     if (k + 0.5 < bank[c]) { F.put(r, c, TEX.grass(c, r, u), env.snowCover > 0.3 && u < 0.3 ? mix3(turf, [0.1, 0.16, 0.1], 0.55) : mix3(turf, [1, 1, 1], 0.1 + 0.2 * u), tag); continue; }
     if (k + 1 >= beach[c]) F.put(r, c, pick('_-_.', u), mul3(wet, 0.6), tag);
-    else F.put(r, c, pick('.o:,.o\'', u), mix3(mix3(dry, wet, clamp((k - bank[c]) / (beach[c] - bank[c]))), u < 0.5 ? [1, 1, 1] : [0, 0, 0], 0.12 + 0.16 * h2(c, r, 98)), tag);
+    else F.put(r, c, pick('.o:,.o\'', u), mix3(mix3(dry, wet, clamp((k - bank[c]) / (beach[c] - bank[c]))), u < 0.5 ? [1, 1, 1] : [0, 0, 0], 0.12 + 0.16 * anchored(c, r, 98)), tag);
   }
 }
 
