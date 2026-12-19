@@ -7,7 +7,7 @@
      kind          what stands there. Each has its own outline and colour, so no two stops look alike from across the lake:
                    'cottage' a log cabin · 'camp' yellow ridge tents and a fire · 'dome' a blue dome tent, pennants, a laptop on a table
                    'station' a red research hut, a mast, crates · 'expedition' a green wall tent, a flag, a painted sign
-                   'hut' a stone climbers' hut, a ladder, ropes · 'observatory' a white building with a dome, a dish, a rack of lights
+                   'hut' a pale stone climbers' hut under an orange roof, a ladder, ropes · 'observatory' a white building with a dome, a dish, a rack of lights
                    'tower' an indigo glass tower still being built, a crane, a pallet of glass
                    'flag' the summit flag on its cairn
      x, e          where it sits on the drawn mountain: x across (0 = under the summit, -1 and 1 = the foot on each side),
@@ -31,7 +31,7 @@ const STOPS = [
   //   text: 'Built a ticketing app for Rice Dance Theatre on MongoDB, Express, React and Node, with QR code check-ins, seat selection and reservations. Added JWT sign-in with separate admin and attendee access.' },
   { kind: 'station', x: -0.05, e: 0.36, zoom: 9,
     name: 'Waterland Lab', when: 'May 2024 to May 2025', role: 'Undergraduate Research Intern, Baylor College of Medicine',
-    text: 'Studied how epigenetic variation changes over time and co-authored a paper in Nucleic Acids Research. Automated whole-genome bisulfite sequencing on Linux clusters at 2TB+ scale, and built an LLM pipeline that triaged 2,000 papers.' },
+    text: 'Co-authored a paper in Nucleic Acids Research on how epigenetic variation changes over time. Automated sequencing pipelines on Linux clusters at 2TB+ scale.' },
   { kind: 'expedition', x: 0.05, e: 0.52, zoom: 9,
     name: 'BreakIn', when: 'Apr 2025 to Dec 2025', role: 'Co-Founder',
     text: 'Grew a recruiting platform to $100k ARR and 2,000+ users, building its billing, its semantic search over 100k+ banker profiles and its security. Acquired by RecruitU.' },
@@ -95,6 +95,10 @@ const Trail = {
     return Math.floor(bank.top[clamp(Math.round(c), 0, world.cols - 1)]);
   },
   spot(s) {                                // where a stop stands, as a cell of the scene at its present zoom
+    if (s.kind === 'flag' && world.ice) {    // the flag stands on the skyline itself, at its own column: the summit is broad, and its highest point may be a little to one side
+      const c = world.peak.cx + s.x * world.peak.w;
+      return { c, r: Math.floor(world.ice.top[clamp(Math.round(c), 0, world.cols - 1)]) + 1 };
+    }
     if (s.on !== 'meadow') return this.at(s.x, s.e);
     const c = world.peak.cx + s.x * world.peak.w;
     return { c, r: this.crest(c) };
@@ -112,10 +116,12 @@ const Trail = {
     return STOPS.filter((s) => s.on === 'meadow').map((s) => ({ c: world.peak.cx + s.x * world.peak.w, half: 2.2 * Z, ramp: 3 * Z }));
   },
   berth(i) {                               // where a boat lies, as a cell of the scene at its present zoom, and how near it is (0 far, 1 near)
-    const n = PROJECTS.length, { cols, hero, H0, beach } = world, { line, u0, u1 } = this.look, at = (u) => clamp(Math.round(u * cols), 0, cols - 1);
+    const n = PROJECTS.length, { cols, hero, H0, beach } = world, { line, u0, u1, deck } = this.look, at = (u) => clamp(Math.round(u * cols), 0, cols - 1);
     if (line) {                            // a narrow screen: one line across, in the strip of water between the shore and the name
       const u = n === 1 ? 0.5 : u0 + (u1 - u0) * i / (n - 1);
-      return { c: u * cols, r: H0 + beach[at(u)] + (3.4 + (i % 2) * 0.9) * ZOOM, depth: 0 };
+      const shore = H0 + beach[at(u)], room = (deck || 1e9) - shore / ZOOM;         // rows of open water between the shore and the top of the name card, at full view
+      const off = clamp(room * 0.5, 1.6, 3.4), alt = room > 6 ? 0.9 : 0.4;        // on a short screen the boats lie closer in to the shore, so the name card does not cover them
+      return { c: u * cols, r: shore + (off + (i % 2) * alt) * ZOOM, depth: 0 };
     }
     const far = Math.ceil(n / 2), row = i < far ? 0 : 1, j = row ? i - far : i, m = row ? n - far : far;   // otherwise two lines, to the right of the name
     const u = m === 1 ? (u0 + u1) / 2 : mix(u0, u1, (j + (row ? 0.5 : 0)) / (far - 1 || 1));
@@ -339,17 +345,18 @@ const Trail = {
         for (let i = 0; i < sh; i++) for (let j = -sw; j <= sw; j++) px(r - up - i, sc + j, lit([0.85, 0.74, 0.55]), 0.97, h >= 8 && i === (sh >> 1) && Math.abs(j) < sw - 1 ? pick('~-=~', h2(j, seed, 2)) : 0, lit([0.3, 0.2, 0.12]));
       }
     };
-    const hut = (c, r, h, seed) => {                                                 // a climbers' hut of stacked stone under a flat roof, an orange door, a ladder against the wall and ropes coiled on the ground
-      const half = Math.max(2, Math.round(h * 1.25)), tall = Math.max(1, Math.round(h * 0.6)), stone = [0.6, 0.6, 0.63], orange = [0.95, 0.5, 0.15];
+    const hut = (c, r, h, seed) => {                                                 // a climbers' hut of pale stacked stone under a flat orange roof, a dark wooden door, a ladder against the wall and ropes coiled on the ground
+      const half = Math.max(2, Math.round(h * 1.25)), tall = Math.max(1, Math.round(h * 0.6)), stone = [0.8, 0.76, 0.68], orange = [0.95, 0.5, 0.15];
+      const wall = (k) => mix3(lit(stone, k), [0.66, 0.54, 0.4], 0.5 * night);       // pale stone by day; after dark the walls catch the lamplight, so the hut does not sink into the rock behind it
       if (h >= 5) ledge(c, r, Math.round(h * 3.1), Math.max(1, Math.round(h / 5)));
       for (let i = 0; i < tall; i++) for (let j = -half; j <= half; j++)
-        px(r - i, c + j, lit(stone, (0.78 + 0.3 * h2((c + j + (i % 2) * 2) >> 2, i, seed)) * (1 - 0.2 * night)), 0.97, h >= 6 ? ((j + (i % 2) * 2) % 4 === 0 ? '|' : '_') : 0, lit(stone, 0.5));
-      for (let k = 0; k < Math.max(1, Math.round(h * 0.14)); k++) for (let j = -half - Math.max(1, Math.round(h * 0.15)); j <= half + Math.max(1, Math.round(h * 0.15)); j++) px(r - tall - k, c + j, lit([0.24, 0.25, 0.29]), 0.97, h >= 6 ? '=' : 0, lit([0.5, 0.5, 0.55]));
+        px(r - i, c + j, wall(0.8 + 0.25 * h2((c + j + (i % 2) * 2) >> 2, i, seed)), 0.97, h >= 6 ? ((j + (i % 2) * 2) % 4 === 0 ? '|' : '_') : 0, lit(stone, 0.5));
+      for (let k = 0; k < Math.max(1, Math.round(h * 0.14)); k++) for (let j = -half - Math.max(1, Math.round(h * 0.15)); j <= half + Math.max(1, Math.round(h * 0.15)); j++) px(r - tall - k, c + j, lit(orange, 0.92 - 0.12 * (j > 0)), 0.97, h >= 6 ? '=' : 0, lit(orange, 0.55));
       const dw = Math.max(1, Math.round(h * 0.2)), dh = Math.max(1, Math.round(tall * 0.75)), dc = c - Math.round(half * 0.4);
-      for (let i = 0; i < dh; i++) for (let j = 0; j < dw; j++) px(r - i, dc + j, lit(orange, 1 - 0.2 * night), 0.98, h >= 8 && i === (dh >> 1) && j === dw - 1 ? 'o' : 0, [0.3, 0.2, 0.1]);
+      for (let i = 0; i < dh; i++) for (let j = 0; j < dw; j++) px(r - i, dc + j, lit([0.36, 0.24, 0.16], 1 - 0.2 * night), 0.98, h >= 8 && i === (dh >> 1) && j === dw - 1 ? 'o' : 0, [0.3, 0.2, 0.1]);
       const ww = Math.max(1, Math.round(h * 0.22)), wh = Math.max(1, Math.round(tall * 0.35)), wc = c + Math.round(half * 0.4), pane = mix3(lit([0.5, 0.68, 0.84]), [1, 0.82, 0.45], night);
       if (h >= 3) for (let i = 0; i < wh; i++) for (let j = 0; j < ww; j++) px(r - Math.round(tall * 0.4) - i, wc + j, pane, 0.98);
-      else if (night > 0) px(r, c + 1, mix3(lit(stone), [1, 0.82, 0.45], night), 0.98);
+      else if (night > 0) px(r, c + 1, mix3(wall(1), [1, 0.82, 0.45], night), 0.98);
       if (night > 0 && h >= 3) for (let j = -half; j <= half; j++) { const at = F.at(r + 1, wc + j); if (at >= 0) F.back(r + 1, wc + j, [0.95, 0.66, 0.3], 0.4 * night * (1 - Math.abs(j) / (half + 1))); }
       if (h >= 5) {
         const lc = c + half + 2;                                                     // the ladder
@@ -539,7 +546,7 @@ const Trail = {
     }));
     // the boats: to the right of the name when there is room for them there, otherwise in one line above it
     const line = w < 780, u0 = line ? 0.2 : Math.max(0.44, 470 / w), u1 = line ? 0.8 : Math.min(1 - 80 / w, u0 + 0.21);
-    this.look = { sheet, line, u0, u1 };
+    this.look = { sheet, line, u0, u1, deck: view.deck };
     const f0 = sheet ? 0.08 : Math.min(0.5, 470 / w), z = clamp((0.92 - f0) / (u1 - u0 + 0.14), 1.3, sheet ? 2.6 : 2.2), row = this.berth(0).r / hero;   // (the lake is at the foot of the scene, so going in further is what lifts the boats clear of a sheet along the bottom)   // down at the lake, the boats fill the part of the screen the card leaves free
     this.lakeKey = { z, u: u0 - 0.07, v: row, fx: f0, fy: sheet ? 0.2 : 0.4, stop: -1 };
     if (line) this.lakeKey = { z: clamp(0.62 / Math.max(0.05, 1 - row), 1.3, 2.6), u: 0.5, v: row, fx: 0.5, fy: 0.36, stop: -1 };   // a narrow screen: go in far enough to lift the boats over the card, which leaves the line of them wider than the screen, so the camera looks at one boat at a time

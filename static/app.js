@@ -30,7 +30,7 @@ function advance(hours) {
    and is swapped in when it is whole. */
 
 const CELL = 5, OVER = 0.12;                // the width of a character cell in pixels; how far the canvas reaches past each edge of the screen
-const view = { cols: 0, rows: 0, mc: 0, mr: 0, dpr: 1, w: 0, sheet: false };   // the screen in cells, the canvas's border in cells, and whether cards are a sheet along the bottom
+const view = { cols: 0, rows: 0, mc: 0, mr: 0, pad: 0, dpr: 1, w: 0, h: 0, sheet: false };   // the screen in cells, the canvas's border in cells, and whether cards are a sheet along the bottom
 const back = document.createElement('canvas'), bctx = back.getContext('2d', { alpha: false });   // where a drawing is made before it is shown
 let keys = [], cam = { z: 1, left: 0, top: 0 }, shown = null, built = null;   // camera stops; where the camera is now; what the canvas holds; what the scene is laid out for
 let lastMove = -1e9, lastFull = -1e9, cost = 60, stepAt = 0, fade = null, fadeDue = false, frozen = false, closing = false, lastP = -1, job = null;
@@ -44,7 +44,7 @@ function between(a, b, t) {                 // part of the way from one window t
   const wa = 1 / a.z, wb = 1 / b.z, w = wa * Math.pow(wb / wa, t), f = Math.abs(wb - wa) < 1e-6 ? t : (w - wa) / (wb - wa);
   return { z: 1 / w, left: mix(a.left, b.left, f), top: mix(a.top, b.top, f) };
 }
-function progress() { return clamp(window.scrollY / Math.max(1, window.innerHeight), 0, keys.length - 1); }   // how far down the page, in screens: 0 at the first camera stop, 1 at the second
+function progress() { return clamp(window.scrollY / Math.max(1, view.h), 0, keys.length - 1); }   // how far down the page, in screens: 0 at the first camera stop, 1 at the second
 function nearest() { return Math.round(progress()); }
 function stepped() { return (state.transition === 'step' || calm) && lakeNow === 0 && lakeTo === 0; }
 function wanted() {                         // where the camera should be: where the scroll says, and from there however far down to the lake it has gone
@@ -61,10 +61,13 @@ function lake(open, pick) {                 // go down to the boats, or come bac
 }
 
 function layout() {
-  const w = document.documentElement.clientWidth, h = window.innerHeight;
+  const w = document.documentElement.clientWidth, tall = $('stage').clientHeight || window.innerHeight;   // the stage is as tall as the screen gets: on a phone, that is with the browser's toolbar slid away
+  const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;visibility:hidden;width:0;height:var(--under)'; $('stage').appendChild(probe);
+  const under = Math.min(probe.clientHeight, tall >> 1), h = tall - under; probe.remove();   // the scene is framed for the screen with the toolbar showing (h), and carries on below that as water for the strip the toolbar uncovers
   setCell(CELL, 1);
-  view.cols = Math.ceil(w / CW); view.rows = Math.ceil(h / CH); view.w = w; view.sheet = w < 1100;
-  view.mc = Math.ceil(view.cols * OVER); view.mr = Math.ceil(view.rows * OVER);
+  view.cols = Math.ceil(w / CW); view.rows = Math.ceil(h / CH); view.w = w; view.h = tall; view.pad = Math.ceil(under / CH); view.sheet = w < 1100;
+  view.mc = Math.ceil(view.cols * OVER); view.mr = Math.max(Math.ceil(view.rows * OVER), view.pad);
+  view.deck = $('label').offsetTop / CH;                              // the row the name card's top edge is on: the boats keep clear of it on a narrow screen
   const pw = (view.cols + 2 * view.mc) * CW, ph = (view.rows + 2 * view.mr) * CH;
   view.dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(9e6 / (pw * ph)));
   for (const el of [canvas, ghost, back]) { el.width = Math.round(pw * view.dpr); el.height = Math.round(ph * view.dpr); }
@@ -72,7 +75,7 @@ function layout() {
   ghost.style.transform = `translate(${-view.mc * CW}px, ${-view.mr * CH}px)`; ghost.style.display = 'none'; fade = null; fadeDue = false; job = null; built = null;
   build('rainier', view.cols, view.rows, view.rows);                  // once at full view, to learn where the mountain stands
   keys = Trail.keys(view);
-  $('world').style.height = keys.length * 100 + 'vh';
+  $('world').style.height = keys.length * tall + 'px';
   rail();
   cam = wanted(); stepAt = nearest();
   full(false); place(); cards();
@@ -82,7 +85,7 @@ function begin(wide) {                      // start a drawing for where the cam
   const z = cam.z, C = Math.round(view.cols * z), R = Math.round(view.rows * z);
   const c0 = clamp(Math.round(cam.left * C), 0, C - view.cols), r0 = clamp(Math.round(cam.top * R), 0, R - view.rows);
   const mc = wide ? view.mc : 0, mr = wide ? view.mr : 0;
-  const a = Math.max(0, c0 - mc), b = Math.min(C, c0 + view.cols + mc), t = Math.max(0, r0 - mr), u = Math.min(R, r0 + view.rows + mr);
+  const a = Math.max(0, c0 - mc), b = Math.min(C, c0 + view.cols + mc), t = Math.max(0, r0 - mr), u = Math.min(R + view.pad, r0 + view.rows + Math.max(mr, view.pad));   // (view.pad: the rows under the framed view that a phone's toolbar uncovers; past the foot of the scene they are more water)
   const H0 = Math.round(R * 0.62);
   const from = u > H0 ? clamp(Math.floor(H0 - (u - H0) / SCENES.rainier.mirror.scale) - 2, 0, t) : t;   // the water mirrors land higher than the screen shows, so that land is worked out too
   const same = !!shown && shown.z === z && shown.c0 === c0 && shown.r0 === r0;   // the same view again: whatever is already drawn in the canvas's border still belongs there
@@ -234,7 +237,7 @@ function rail() {                           // one dot for each camera stop; mad
   keys.slice(0, -1).forEach((key, i) => {
     const b = document.createElement('button');
     b.type = 'button'; b.title = key.name; b.setAttribute('aria-label', key.name);
-    b.addEventListener('click', () => window.scrollTo({ top: i * window.innerHeight, behavior: calm ? 'auto' : 'smooth' }));
+    b.addEventListener('click', () => window.scrollTo({ top: i * view.h, behavior: calm ? 'auto' : 'smooth' }));
     el.appendChild(b);
   });
 }
@@ -319,7 +322,7 @@ function wire() {
     const c = shown.c0 + e.clientX / CW, r = shown.r0 + e.clientY / CH;
     return Trail.hits.find((b) => (b.boat !== undefined || b.i !== Trail.active) && c >= b.c0 && c <= b.c1 && r >= b.r0 && r <= b.r1) || null;
   };
-  const go = (k) => window.scrollTo({ top: k * window.innerHeight, behavior: calm ? 'auto' : 'smooth' });
+  const go = (k) => window.scrollTo({ top: k * view.h, behavior: calm ? 'auto' : 'smooth' });
   $('stage').addEventListener('pointermove', (e) => {
     const hit = under(e), boat = hit && hit.boat !== undefined && !hit.title ? hit.boat : -1;
     canvas.style.cursor = hit ? 'pointer' : '';
@@ -337,7 +340,9 @@ function wire() {
   on('d-transition', 'change', (el) => { state.transition = el.value; stepAt = nearest(); cam = wanted(); job = null; full(false); place(); cards(); });
   $('dial-toggle').addEventListener('click', () => { const shut = $('dial').classList.toggle('closed'); $('dial-toggle').textContent = shut ? 'show' : 'hide'; $('dial-toggle').setAttribute('aria-expanded', String(!shut)); });
 
-  let timer = 0; window.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(layout, 150); });
+  let timer = 0; window.addEventListener('resize', () => {     // (a phone's toolbar sliding in or out also fires this, but changes neither of these, so the scene is not rebuilt for it)
+    clearTimeout(timer); timer = setTimeout(() => { if (document.documentElement.clientWidth !== view.w || $('stage').clientHeight !== view.h) layout(); }, 150);
+  });
   const skip = (e) => { if (intro && !e.target.closest('#dial')) intro.skip(); };
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) window.addEventListener(ev, skip, { passive: true });
 
