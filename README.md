@@ -1,42 +1,32 @@
-# sv
+# acyang.xyz
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+Alan Yang's personal site. One page: Mount Rainier over a still lake, drawn in text characters on a canvas. The sky follows the visitor's clock, the moon shows its real phase for the date, and the weather and the seasons change the scene. Scrolling climbs the mountain, where each stop is an experience. The boats on the lake are projects.
 
-## Creating a project
+## Where things are
 
-If you're seeing this, you've probably already done this step. Congrats!
+- `src/routes/+page.svelte`: the page's markup, including the name, intro sentence and links.
+- `static/trail.js`: the content. `STOPS` is the climb (education, each experience, the summit) and `PROJECTS` is the boats. To add or change one, edit its entry there.
+- `static/world.js`: everything that is drawn. Settings worth tuning are in `LOOK` at the top.
+- `static/app.js`: the clock, the camera the scroll drives, the cards, the opening build and the debug dial.
+- `static/site.css`: the styles.
+- `static/JetBrainsMono-*.woff2`: the typeface (SIL Open Font License).
 
-```sh
-# create a new project
-npx sv create my-app
-```
+The scene is plain JavaScript loaded by the page, so SvelteKit only builds the HTML around it.
 
-To recreate this project with the same configuration:
+## Run it
 
-```sh
-# recreate this project
-npx sv create --template minimal --types ts --no-install .
-```
+    npm install
+    npm run dev
 
-## Developing
+## The debug dial
 
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+Add `?debug` to the address to show a panel that sets the time, date, moon phase, weather and wind by hand, switches the climb between glide and step, and replays the opening build.
 
-```sh
-npm run dev
+## Deploy
 
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
-```
+Pushing to `main` builds the site and publishes it to GitHub Pages (`.github/workflows/deploy-pages.yml`).
 
-## Building
+## Not done yet
 
-To create a production version of your app:
-
-```sh
-npm run build
-```
-
-You can preview the production build with `npm run preview`.
-
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+- Real weather for the visitor's location (set by hand on the dial for now).
+- Converting the scene scripts to TypeScript modules.
